@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<title>콩콩펫 한글 타자</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#ff8fb1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="콩콩펫 타자">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<script src="https://games.nexalab.app/playtime.js" charset="utf-8" defer></script>
+<style>
+/*
+VOICE: 하늘에서 말랑이들이 글자 팻말을 들고 내려오면, 콩콩펫 친구가 별을 던져 구해 줘요
+IDEA: 3D 한글 낙하 타자. 화면 자판이 다음에 누를 자리를 알려 줘서 자판 위치를 익혀요
+COLOUR and TYPE: 분홍 #ff7fa8 강조, 크림 카드 #fff8ec, 진한 갈색 글씨 #3b2414 / 둥근 시스템 글꼴
+LAYOUT: 위쪽은 3D 들판, 아래쪽은 두벌식 화면 자판. 위 왼쪽 단계·점수, 위 오른쪽 하트·멈춤
+*/
+:root{--ink:#3b2414;--soft:#7a5a40;--card:#fff8ec;--fr:#ff7fa8;--bl:#4aa3dc;--kbh:0px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#a8dcff;color:var(--ink);font:17px/1.35 "Jua","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation;overscroll-behavior:none}
+button{font:inherit;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid #3b7bd9;outline-offset:2px}
+#cv{position:fixed;left:0;top:0;width:100%;height:calc(100% - var(--kbh));display:block}
+.hud{position:fixed;z-index:4;display:none}
+.playing .hud{display:flex}
+#hl{top:max(8px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));flex-direction:column;gap:6px;align-items:flex-start;pointer-events:none}
+.chip{background:rgba(255,248,236,.94);border:3px solid var(--fr);border-radius:999px;padding:2px 14px;font-size:19px;white-space:nowrap}
+#score{font-size:clamp(30px,6.5vmin,48px);line-height:1;color:#fff;-webkit-text-stroke:2px var(--fr);text-shadow:0 3px 0 var(--fr);padding-left:4px}
+#combo{font-size:20px;color:#fff;-webkit-text-stroke:1px var(--fr);text-shadow:0 2px 0 var(--fr);min-height:22px}
+#hr{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));gap:8px;align-items:center}
+#hearts{font-size:26px;letter-spacing:1px;filter:drop-shadow(0 2px 2px rgba(0,0,0,.25))}
+.ib{width:48px;height:48px;border-radius:50%;border:3px solid var(--fr);background:var(--card);font-size:22px;padding:0;display:flex;align-items:center;justify-content:center}
+#msg{position:fixed;left:50%;top:30%;transform:translate(-50%,-50%);z-index:5;font-size:clamp(26px,6vmin,46px);color:#fff;-webkit-text-stroke:2px var(--fr);text-shadow:0 4px 0 var(--fr);pointer-events:none;white-space:nowrap;opacity:0;transition:opacity .3s}
+#msg.on{opacity:1}
+/* 입력 줄 + 화면 자판 */
+#kb{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#ffe9f1;border-top:4px solid var(--fr);padding:6px max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));display:none;flex-direction:column;gap:5px;touch-action:none}
+.playing #kb{display:flex}
+#line{display:flex;align-items:center;gap:8px;height:46px}
+#typed{flex:1;height:100%;background:#fff;border:3px solid #ffc2d6;border-radius:14px;display:flex;align-items:center;padding:0 14px;font-size:28px;overflow:hidden;white-space:nowrap}
+#typed.bad{border-color:#ff6b6b;color:#d33}
+#typed.good{border-color:#58c98a}
+#typed::after{content:"";width:3px;height:30px;background:var(--fr);margin-left:2px;animation:blink 1s steps(2) infinite}
+@keyframes blink{50%{opacity:0}}
+#hint{font-size:16px;color:var(--soft);white-space:nowrap;min-width:92px;text-align:center}
+#hint b{display:inline-block;min-width:30px;padding:0 6px;border-radius:8px;background:#ffd84d;color:var(--ink);font-size:22px;font-weight:normal}
+#keys{flex:1;display:flex;flex-direction:column;gap:5px}
+.row{flex:1;display:flex;gap:5px;justify-content:center}
+.k{flex:0 1 calc((100% - 45px)/10);max-width:84px;border:0;border-radius:12px;background:#fff;box-shadow:0 3px 0 #e8b9c9;font-size:clamp(20px,4.2vmin,30px);position:relative;padding:0;touch-action:none}
+.k small{position:absolute;right:6px;top:3px;font-size:12px;color:#b59;opacity:.8}
+.k.v{background:#fffbe6}
+.k.on,.k:active{transform:translateY(2px);box-shadow:0 1px 0 #e8b9c9;background:#ffe0ea}
+.k.next{background:#ffd84d;box-shadow:0 3px 0 #d9ad1a;animation:pulse .8s ease-in-out infinite alternate}
+@keyframes pulse{to{transform:scale(1.06)}}
+.k.wide{flex:0 1 calc((100% - 45px)/10*1.5);max-width:126px;font-size:18px}
+.k.space{flex:0 1 calc((100% - 45px)/10*5);max-width:420px;font-size:18px;color:var(--soft)}
+.k.shift.lock{background:#bfe4ff}
+.k.shift.next{background:#ffd84d}
+.pc .k small{display:block}
+/* 화면들 */
+.scr{position:fixed;inset:0;z-index:8;display:none;align-items:center;justify-content:center;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));background:rgba(80,40,70,.18);overflow:auto}
+.scr.on{display:flex}
+.card{background:var(--card);border:4px solid var(--fr);border-radius:26px;padding:18px 20px;width:min(560px,100%);box-shadow:0 10px 0 rgba(150,60,100,.25);margin:auto}
+h1{margin:0 0 4px;font-size:clamp(30px,7vmin,44px);text-align:center;color:var(--fr);-webkit-text-stroke:1px #fff;font-weight:normal;line-height:1.1}
+h2{margin:0 0 10px;font-size:26px;text-align:center;font-weight:normal}
+.sub{text-align:center;color:var(--soft);margin:0 0 12px;font-size:16px}
+.lab{font-size:16px;color:var(--soft);margin:10px 0 5px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 1 0;min-width:64px;border:3px solid #ffc2d6;background:#fff;border-radius:14px;padding:7px 4px;font-size:17px}
+.seg button.sel{border-color:var(--fr);background:#ffe0ea}
+#pets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#pets button{border:3px solid #ffc2d6;background:#fff;border-radius:14px;padding:4px 2px;font-size:13px;display:flex;flex-direction:column;align-items:center}
+#pets button.sel{border-color:var(--fr);background:#ffe0ea}
+#pets i{width:30px;height:30px;border-radius:9px;display:block;margin-bottom:2px;border:2px solid rgba(0,0,0,.12)}
+.big{display:block;width:100%;margin-top:14px;border:0;border-radius:18px;background:var(--fr);color:#fff;font-size:26px;padding:10px;box-shadow:0 5px 0 #d85c86}
+.big:active{transform:translateY(3px);box-shadow:0 2px 0 #d85c86}
+.btns{display:flex;gap:8px;margin-top:10px}
+.btns button{flex:1;border:3px solid #ffc2d6;background:#fff;border-radius:14px;padding:8px 4px;font-size:17px}
+.best{text-align:center;color:var(--soft);font-size:16px;margin-top:8px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.stats div{background:#fff;border-radius:14px;padding:8px;text-align:center;border:2px solid #ffe0ea}
+.stats b{display:block;font-size:26px;font-weight:normal;color:var(--fr)}
+.music{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.music label,.music button{border:3px solid #ffc2d6;background:#fff;border-radius:14px;padding:6px 12px;font-size:16px;cursor:pointer}
+.music input[type=file]{display:none}
+.music input[type=range]{width:120px;accent-color:var(--fr)}
+#np{font-size:14px;color:#9b6cf0;margin-top:4px;word-break:break-all}
+.note{font-size:14px;color:var(--soft);margin-top:10px;line-height:1.5}
+#ver{text-align:center;font-size:12px;color:#b9a;margin-top:8px}
+#resetMsg{display:none;background:#f1e6ff;border:2px solid #b48cff;border-radius:12px;padding:6px 10px;font-size:14px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div class="hud" id="hl"><span class="chip" id="stage">1단계</span><span id="score">0</span><span id="combo"></span></div>
+<div class="hud" id="hr"><span id="hearts">❤️❤️❤️</span><button class="ib" id="pauseBtn" aria-label="멈춤">⏸</button></div>
+<div id="msg"></div>
+
+<div id="kb">
+  <div id="line"><div id="typed"></div><div id="hint"></div></div>
+  <div id="keys"></div>
+</div>
+
+<div class="scr on" id="home"><div class="card">
+  <div id="resetMsg"></div>
+  <h1>콩콩펫 한글 타자</h1>
+  <p class="sub">말랑이들이 들고 내려오는 글자를 땅에 닿기 전에 쳐 주세요!</p>
+  <div class="lab">함께할 친구</div>
+  <div id="pets"></div>
+  <div class="lab">글자 종류</div>
+  <div class="seg" id="modeSeg"><button data-v="word">진짜 낱말</button><button data-v="rand">아무 글자</button></div>
+  <div class="lab">글자 수</div>
+  <div class="seg" id="wcSeg"><button data-v="1">한 글자</button><button data-v="2">두 글자</button><button data-v="3">세 글자</button><button data-v="4">네 글자</button></div>
+  <div class="best" id="bestLine"></div>
+  <button class="big" id="startBtn">시작!</button>
+  <div class="btns"><button id="setBtn">🎵 음악·설정</button><button id="helpBtn">❓ 놀이 방법</button></div>
+  <div id="ver"></div>
+</div></div>
+
+<div class="scr" id="pause"><div class="card">
+  <h2>잠깐 쉬어요</h2>
+  <button class="big" id="resumeBtn">계속하기</button>
+  <div class="btns"><button id="restartBtn">처음부터 다시</button><button id="quitBtn">처음 화면</button></div>
+</div></div>
+
+<div class="scr" id="over"><div class="card">
+  <h2 id="overTitle">게임 끝!</h2>
+  <div class="stats">
+    <div>점수<b id="oScore">0</b></div>
+    <div>최고 점수<b id="oBest">0</b></div>
+    <div>분당 타수<b id="oKpm">0</b></div>
+    <div>정확도<b id="oAcc">0%</b></div>
+  </div>
+  <div class="best" id="oMore"></div>
+  <button class="big" id="againBtn">한 번 더!</button>
+  <div class="btns"><button id="homeBtn">처음 화면</button></div>
+</div></div>
+
+<div class="scr" id="set"><div class="card">
+  <h2>음악·설정</h2>
+  <div class="lab">배경음악 (내 기기에 있는 음악 파일)</div>
+  <div class="music">
+    <label for="musicFile">🎵 음악 파일 고르기</label><input type="file" id="musicFile" accept="audio/*">
+    <button id="playBtn">재생</button>
+    <span>볼륨</span><input type="range" id="vol" min="0" max="1" step="0.01" value="0.4">
+  </div>
+  <div id="np">고른 음악 없음</div>
+  <audio id="bgm" loop></audio>
+  <div class="lab">효과음</div>
+  <div class="seg" id="sndSeg"><button data-v="1">켜기</button><button data-v="0">끄기</button></div>
+  <div class="lab">화면 자판 (키보드로 칠 때)</div>
+  <div class="seg" id="kbSeg"><button data-v="1">보이기 (다음 자리 알려 줌)</button><button data-v="0">숨기기</button></div>
+  <button class="big" id="setClose">닫기</button>
+</div></div>
+
+<div class="scr" id="help"><div class="card">
+  <h2>놀이 방법</h2>
+  <div class="note">
+  · 하늘에서 말랑이들이 글자 팻말을 들고 내려와요. 그 글자를 치면 친구가 별을 던져 구해 줘요.<br>
+  · 키보드로 쳐도 되고, 화면 자판을 눌러도 돼요. 한/영 전환은 신경 쓰지 않아도 돼요.<br>
+  · 노란색으로 반짝이는 자판이 다음에 누를 자리예요. ⇧(Shift)는 ㄲ·ㄸ·ㅃ·ㅆ·ㅉ·ㅒ·ㅖ를 칠 때 써요.<br>
+  · 글자를 다 치면 저절로 맞혀져요. 비슷한 글자가 같이 있으면 스페이스나 엔터로 확인해요.<br>
+  · 말랑이가 땅에 닿으면 하트가 하나 줄어요. 하트가 다 없어지면 끝!<br>
+  · 반짝이는 ⭐ 금빛 말랑이를 구하면 하트가 하나 생겨요 (최대 5개).<br>
+  · 100점마다 다음 단계: 1단계 받침 없음 → 2단계 받침 → 3단계 빨라짐 → 4단계 최고 속도.
+  </div>
+  <button class="big" id="helpClose">알았어!</button>
+</div></div>
+
+<script>/*@@GAME@@*/</script>
+</body>
+</html>

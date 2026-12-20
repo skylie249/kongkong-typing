@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>한글 낙하 타자 게임</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: #1b1c22;
+    color: #eee;
+    display: flex;
+    justify-content: center;
+    padding: 24px;
+  }
+  #wrap {
+    width: 100%;
+    max-width: 640px;
+  }
+  h1 {
+    font-size: 20px;
+    font-weight: 500;
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+    font-size: 14px;
+    color: #aaa;
+  }
+  .row b { color: #fff; font-weight: 500; }
+  #game-area {
+    position: relative;
+    width: 100%;
+    height: 360px;
+    background: #26272f;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    border: 1px solid #34353e;
+  }
+  .faller {
+    position: absolute;
+    font-size: 20px;
+    font-weight: 600;
+    color: #f5f5f5;
+    top: -30px;
+  }
+  input#typing-input {
+    width: 100%;
+    font-size: 18px;
+    text-align: center;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid #444;
+    background: #2b2c34;
+    color: #fff;
+    outline: none;
+  }
+  input#typing-input:focus { border-color: #7f77dd; }
+  #feedback {
+    min-height: 20px;
+    font-size: 13px;
+    text-align: center;
+    margin: 10px 0;
+    color: #aaa;
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 20px;
+  }
+  button {
+    background: transparent;
+    border: 1px solid #555;
+    color: #eee;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 14px;
+  }
+  button:hover { background: #333; }
+  button:active { transform: scale(0.98); }
+
+  #music-panel {
+    border-top: 1px solid #333;
+    padding-top: 16px;
+    font-size: 13px;
+    color: #ccc;
+  }
+  #music-panel h2 {
+    font-size: 14px;
+    font-weight: 500;
+    margin: 0 0 10px;
+    color: #eee;
+  }
+  .music-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  #now-playing {
+    color: #9d95f0;
+    font-size: 13px;
+  }
+  input[type="range"] { width: 120px; }
+  select#word-count-select {
+    background: #2b2c34;
+    color: #eee;
+    border: 1px solid #555;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+  }
+  label.file-label {
+    display: inline-block;
+    padding: 8px 14px;
+    border: 1px solid #555;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  label.file-label:hover { background: #333; }
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <h1>한글 낙하 타자 게임</h1>
+
+  <div class="row" style="margin-bottom:16px;">
+    <span>글자 수</span>
+    <select id="word-count-select">
+      <option value="1">한 글자</option>
+      <option value="2">두 글자</option>
+      <option value="3">세 글자</option>
+      <option value="4">네 글자</option>
+    </select>
+  </div>
+
+  <div class="row">
+    <span id="stage-label">1단계 · 자음+모음</span>
+    <span>점수 <b id="score">0</b>&nbsp;&nbsp;생명 <b id="lives">3</b></span>
+  </div>
+
+  <div id="game-area"></div>
+
+  <input id="typing-input" type="text" autocomplete="off" placeholder="떨어지는 글자를 입력하세요">
+  <div id="feedback"></div>
+
+  <div class="btn-row">
+    <button id="start-btn">시작</button>
+    <button id="restart-btn">다시 시작</button>
+    <button id="sound-toggle-btn">효과음: 켜짐</button>
+  </div>
+
+  <div id="music-panel">
+    <h2>배경음악 (내 컴퓨터 파일)</h2>
+    <div class="music-row">
+      <label class="file-label" for="music-file">음악 파일 선택</label>
+      <input type="file" id="music-file" accept="audio/*">
+      <button id="play-pause-btn">재생</button>
+      <span>볼륨</span>
+      <input type="range" id="volume-slider" min="0" max="1" step="0.01" value="0.4">
+    </div>
+    <div id="now-playing">선택된 음악 없음</div>
+    <audio id="bg-audio" loop></audio>
+  </div>
+</div>
+
+<script>
+/* ===================== 한글 조합 로직 ===================== */
+const CHO = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const JUNG = ["ㅏ","ㅐ","ㅑ","ㅒ","ㅓ","ㅔ","ㅕ","ㅖ","ㅗ","ㅘ","ㅙ","ㅚ","ㅛ","ㅜ","ㅝ","ㅞ","ㅟ","ㅠ","ㅡ","ㅢ","ㅣ"];
+const JONG = ["","ㄱ","ㄲ","ㄳ","ㄴ","ㄵ","ㄶ","ㄷ","ㄹ","ㄺ","ㄻ","ㄼ","ㄽ","ㄾ","ㄿ","ㅀ","ㅁ","ㅂ","ㅄ","ㅅ","ㅆ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+
+const consBasic = ["ㄱ","ㄴ","ㄷ","ㄹ","ㅁ","ㅂ","ㅅ","ㅇ","ㅈ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+const vowBasic = ["ㅏ","ㅑ","ㅓ","ㅕ","ㅗ","ㅛ","ㅜ","ㅠ","ㅡ","ㅣ","ㅐ","ㅔ"];
+const finalsBasic = ["","ㄱ","ㄴ","ㄹ","ㅁ","ㅂ","ㅅ","ㅇ"];
+
+function combine(c, v, f) {
+  const ci = CHO.indexOf(c), vi = JUNG.indexOf(v), fi = JONG.indexOf(f);
+  if (ci < 0 || vi < 0 || fi < 0) return c + v + f;
+  return String.fromCharCode(0xAC00 + (ci * 21 + vi) * 28 + fi);
+}
+function rand(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function genSyllable(withFinal) {
+  return combine(rand(consBasic), rand(vowBasic), withFinal ? rand(finalsBasic) : "");
+}
+function genWord(n, withFinal) {
+  let s = "";
+  for (let i = 0; i < n; i++) s += genSyllable(withFinal);
+  return s;
+}
+
+function buildStages(wordCount) {
+  return [
+    { label: "1단계 · 자음+모음", speed: 20, spawnMs: 1900, gen: () => genWord(wordCount, false) },
+    { label: "2단계 · 받침 포함", speed: 26, spawnMs: 1600, gen: () => genWord(wordCount, true) },
+    { label: "3단계 · 빠른 속도", speed: 36, spawnMs: 1200, gen: () => genWord(wordCount, true) },
+    { label: "4단계 · 최고 속도", speed: 48, spawnMs: 950, gen: () => genWord(wordCount, true) }
+  ];
+}
+
+let stages = buildStages(1);
+
+/* ===================== 효과음 (Web Audio API로 생성) ===================== */
+let audioCtx = null;
+let soundOn = true;
+
+function ensureAudioCtx() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTypeSound() {
+  if (!soundOn) return;
+  ensureAudioCtx();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'square';
+  osc.frequency.value = 700 + Math.random() * 200;
+  gain.gain.setValueAtTime(0.06, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.06);
+}
+
+function playSuccessSound() {
+  if (!soundOn) return;
+  ensureAudioCtx();
+  [880, 1174].forEach((freq, i) => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.08, audioCtx.currentTime + i * 0.06);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.06 + 0.15);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + i * 0.06);
+    osc.stop(audioCtx.currentTime + i * 0.06 + 0.15);
+  });
+}
+
+function playMissSound() {
+  if (!soundOn) return;
+  ensureAudioCtx();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(220, audioCtx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(110, audioCtx.currentTime + 0.25);
+  gain.gain.setValueAtTime(0.08, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.25);
+  osc.connect(gain).connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.25);
+}
+
+/* ===================== 게임 로직 ===================== */
+let stageIdx = 0, score = 0, lives = 3, running = false;
+let fallers = [];
+let spawnTimer = null, tickTimer = null;
+
+const area = document.getElementById('game-area');
+const inputEl = document.getElementById('typing-input');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const stageLabelEl = document.getElementById('stage-label');
+const feedbackEl = document.getElementById('feedback');
+
+function setStageLabel() { stageLabelEl.textContent = stages[stageIdx].label; }
+
+function spawnFaller() {
+  const stage = stages[stageIdx];
+  const text = stage.gen();
+  const el = document.createElement('div');
+  el.className = 'faller';
+  el.textContent = text;
+  el.style.left = (Math.random() * 75) + '%';
+  area.appendChild(el);
+  fallers.push({ el, y: -30, speed: stage.speed, text });
+}
+
+function tick() {
+  const areaH = area.clientHeight;
+  for (let i = fallers.length - 1; i >= 0; i--) {
+    const f = fallers[i];
+    f.y += f.speed / 10;
+    f.el.style.top = f.y + 'px';
+    if (f.y > areaH) {
+      f.el.remove();
+      fallers.splice(i, 1);
+      loseLife();
+    }
+  }
+}
+
+function loseLife() {
+  lives--;
+  livesEl.textContent = lives;
+  playMissSound();
+  if (lives <= 0) endGame();
+}
+
+function updateScore() { scoreEl.textContent = score; }
+
+function checkInput() {
+  const val = inputEl.value.trim();
+  if (!val) return;
+  const idx = fallers.findIndex(f => f.text === val);
+  if (idx >= 0) {
+    fallers[idx].el.remove();
+    fallers.splice(idx, 1);
+    score += 10;
+    updateScore();
+    feedbackEl.style.color = '#7bd88f';
+    feedbackEl.textContent = '성공!';
+    inputEl.value = '';
+    playSuccessSound();
+    maybeAdvanceStage();
+  }
+}
+
+function maybeAdvanceStage() {
+  if (score >= (stageIdx + 1) * 100 && stageIdx < stages.length - 1) {
+    stageIdx++;
+    setStageLabel();
+    feedbackEl.textContent = stages[stageIdx].label + ' 시작!';
+    restartTimers();
+  }
+}
+
+function restartTimers() {
+  clearInterval(spawnTimer);
+  spawnTimer = setInterval(spawnFaller, stages[stageIdx].spawnMs);
+}
+
+function startGame() {
+  ensureAudioCtx();
+  const wcSelect = document.getElementById('word-count-select');
+  const wc = parseInt(wcSelect.value, 10);
+  stages = buildStages(wc);
+  wcSelect.disabled = true;
+  running = true;
+  stageIdx = 0; score = 0; lives = 3; fallers = [];
+  area.innerHTML = '';
+  updateScore();
+  livesEl.textContent = lives;
+  setStageLabel();
+  feedbackEl.textContent = '';
+  inputEl.value = '';
+  inputEl.focus();
+  restartTimers();
+  clearInterval(tickTimer);
+  tickTimer = setInterval(tick, 100);
+}
+
+function endGame() {
+  running = false;
+  document.getElementById('word-count-select').disabled = false;
+  clearInterval(spawnTimer);
+  clearInterval(tickTimer);
+  feedbackEl.style.color = '#e07b7b';
+  feedbackEl.textContent = '게임 종료! 최종 점수 ' + score;
+  fallers.forEach(f => f.el.remove());
+  fallers = [];
+}
+
+let isComposing = false;
+inputEl.addEventListener('compositionstart', () => { isComposing = true; });
+inputEl.addEventListener('compositionend', () => {
+  isComposing = false;
+  if (running) checkInput();
+});
+inputEl.addEventListener('input', () => {
+  playTypeSound();
+  if (!isComposing && running) checkInput();
+});
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+document.getElementById('restart-btn').addEventListener('click', startGame);
+
+const soundToggleBtn = document.getElementById('sound-toggle-btn');
+soundToggleBtn.addEventListener('click', () => {
+  soundOn = !soundOn;
+  soundToggleBtn.textContent = '효과음: ' + (soundOn ? '켜짐' : '꺼짐');
+});
+
+/* ===================== 로컬 배경음악 선택/재생 ===================== */
+const musicFileInput = document.getElementById('music-file');
+const bgAudio = document.getElementById('bg-audio');
+const playPauseBtn = document.getElementById('play-pause-btn');
+const nowPlayingEl = document.getElementById('now-playing');
+const volumeSlider = document.getElementById('volume-slider');
+
+bgAudio.volume = parseFloat(volumeSlider.value);
+
+musicFileInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  bgAudio.src = url;
+  bgAudio.load();
+  nowPlayingEl.textContent = '현재 곡: ' + file.name;
+  bgAudio.play().then(() => {
+    playPauseBtn.textContent = '일시정지';
+    nowPlayingEl.textContent = '현재 곡: ' + file.name;
+    nowPlayingEl.style.color = '#9d95f0';
+  }).catch((err) => {
+    playPauseBtn.textContent = '재생';
+    nowPlayingEl.textContent = '재생 실패: ' + file.name + ' — 아래 재생 버튼을 눌러주세요 (' + err.name + ')';
+    nowPlayingEl.style.color = '#e07b7b';
+  });
+});
+
+playPauseBtn.addEventListener('click', () => {
+  if (!bgAudio.src) {
+    nowPlayingEl.textContent = '먼저 음악 파일을 선택해주세요.';
+    nowPlayingEl.style.color = '#e07b7b';
+    return;
+  }
+  if (bgAudio.paused) {
+    bgAudio.play().then(() => {
+      playPauseBtn.textContent = '일시정지';
+    }).catch((err) => {
+      nowPlayingEl.textContent = '재생 실패: ' + err.name + ' — ' + err.message;
+      nowPlayingEl.style.color = '#e07b7b';
+    });
+  } else {
+    bgAudio.pause();
+    playPauseBtn.textContent = '재생';
+  }
+});
+
+bgAudio.addEventListener('error', () => {
+  const err = bgAudio.error;
+  let msg = '알 수 없는 오류';
+  if (err) {
+    const codes = { 1: '재생이 중단됨', 2: '네트워크 오류', 3: '디코딩 오류 (지원하지 않는 형식일 수 있음)', 4: '지원하지 않는 소스 형식' };
+    msg = codes[err.code] || msg;
+  }
+  nowPlayingEl.textContent = '오디오 오류: ' + msg;
+  nowPlayingEl.style.color = '#e07b7b';
+});
+
+volumeSlider.addEventListener('input', () => {
+  bgAudio.volume = parseFloat(volumeSlider.value);
+});
+</script>
+</body>
+</html>
