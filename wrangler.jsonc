@@ -1,0 +1,10 @@
+// Cloudflare Workers 정적 배포 설정 (typing.nexalab.app)
+// index.html은 빌드된 결과물이 저장소에 들어 있어서 Cloudflare에서 따로 빌드하지 않아요.
+{
+  "name": "typing-nexalab",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./",
+    "not_found_handling": "single-page-application"
+  }
+}
