@@ -602,13 +602,6 @@ function animPet(dt) {
   u.body.position.y = idle;
 }
 
-// 서비스 워커: 새 버전이 오면 처음 화면에서 바로 새로고침
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-  addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
-  let reloaded = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloaded && state === 'home' && navigator.serviceWorker.controller) { reloaded = true; location.reload(); } });
-}
-
 // 검사용
 window.__kt = { S, get G() { return G; }, start, press, submit, keysOf, compose, WL, get state() { return state; } };
 applyKbVisible();
