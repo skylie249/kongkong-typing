@@ -12,7 +12,7 @@
 - 금빛 말랑이를 구하면 하트 +1(최대 5). 끝나면 점수·최고 점수·분당 타수·정확도.
 
 ## 만들기
-- 소스: `src/game.js`(게임), `src/hangul.js`(두벌식 한글 조합기), `src/pets.js`(콩콩펫 구름탑 블록 인형), `build-src/page.html`, `build-src/eyecare.html`
+- 소스: `src/game.js`(게임), `src/hangul.js`(두벌식 한글 조합기), `src/pets.js`(콩콩펫 구름탑 블록 인형), `build-src/page.html`
 - `npm install` 후 `python3 build-src/build.py` → esbuild로 묶어 `index.html` 한 파일로 만들어요.
 - 게임을 고치면 `sw.js`의 VERSION을 올려야 새 버전이 받아져요.
 - 저장: localStorage `kongType.save`(SAVE_V + MIGRATE: 친구, 모드, 최고 점수), `kongType.opt`(효과음, 화면 자판, 음악 볼륨).

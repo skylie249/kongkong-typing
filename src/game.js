@@ -507,7 +507,7 @@ bgm.addEventListener('error', () => {
   np.textContent = '음악 오류: ' + ((bgm.error && codes[bgm.error.code]) || '알 수 없는 오류'); np.style.color = '#e05a5a';
 });
 
-// 화면이 가려지면(눈 쉬기 포함) 멈춤
+// 화면이 가려지면 멈춤
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 addEventListener('resize', layout);
 if (window.visualViewport) visualViewport.addEventListener('resize', layout);

@@ -159,7 +159,7 @@ function close(){job++;view='';window.__kkUpdateOpen=false;ov.classList.remove('
 function onReady(){ready=true;if(view)show('ready');else showBar()}
 function quiet(){last=Date.now();if(!sw||ready||!navigator.onLine)return;sw.getRegistration().then(function(r){return r&&r.update()}).catch(function(){})}
 function limit(p,ms){return new Promise(function(ok,no){setTimeout(function(){no(new Error('timeout'))},ms);p.then(ok,no)})}
-// 직접 확인하기 (눈 지킴이 설정의 '업데이트 확인' 단추)
+// 직접 확인하기 (window.__kkUpdate.check())
 function check(){
  if(ready)return show('ready');
  if(!navigator.onLine)return show('offline');
